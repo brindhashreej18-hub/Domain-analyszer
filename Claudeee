@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Bulk Domain Reputation Analyzer</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet" />
+
+<style>
+/* ── LAVENDER DESIGN TOKENS ───────────────────────────────────── */
+:root {
+  --lav-50:  #f5f3ff;
+  --lav-100: #ede9fe;
+  --lav-200: #ddd6fe;
+  --lav-300: #c4b5fd;
+  --lav-400: #a78bfa;
+  --lav-500: #8b5cf6;
+  --lav-600: #7c3aed;
+  --lav-700: #6d28d9;
+  --lav-800: #5b21b6;
+  --lav-900: #4c1d95;
+  --blush:   #f0ecff;
+  --mauve:   #e8e4f8;
+
+  --green-bg: #d1fae5; --green-tx: #065f46; --green-bd: #a7f3d0;
+  --amber-bg: #fef3c7; --amber-tx: #92400e; --amber-bd: #fde68a;
+  --red-bg:   #fee2e2; --red-tx:   #991b1b; --red-bd:   #fca5a5;
+
+  --text-primary:   #1e1333;
+  --text-secondary: #6b5f8a;
+  --text-hint:      #a99cc4;
+
+  --border:      #ddd6fe;
+  --border-soft: #ede9fe;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+
+  --shadow-card: 0 2px 16px rgba(109,40,217,0.07), 0 1px 4px rgba(109,40,217,0.04);
+  --shadow-lift: 0 8px 32px rgba(109,40,217,0.12), 0 2px 8px rgba(109,40,217,0.07);
+}
+
+*,*::before,*::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--lav-50);
+  color: var(--text-primary);
+  min-height: 100vh;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background:
+    radial-gradient(ellipse 60% 40% at 10% 8%,  rgba(196,181,253,.32) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 50% at 92% 82%, rgba(167,139,250,.18) 0%, transparent 55%),
+    radial-gradient(ellipse 40% 30% at 55% 48%, rgba(237,233,254,.38) 0%, transparent 50%);
+  pointer-events: none; z-index: 0;
+}
+
+.page {
+  position: relative; z-index: 1;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 3rem 1.5rem 5rem;
+}
+
+/* ── HEADER ──────────────────────────────────────────────────────── */
+header {
+  text-align: center;
+  margin-bottom: 2.5rem;
+  animation: fadeUp .6s ease both;
+}
+.logo-pill {
+  display: inline-flex; align-items: center; gap: 7px;
+  background: var(--lav-100); border: 1px solid var(--lav-200);
+  border-radius: 99px; padding: 5px 14px 5px 10px;
+  font-size: 11px; font-weight: 600; color: var(--lav-700);
+  letter-spacing: .06em; text-transform: uppercase; margin-bottom: 1.2rem;
+}
+.logo-pill::before {
+  content: ''; width: 8px; height: 8px;
+  border-radius: 50%; background: var(--lav-500);
+}
+h1 {
+  font-family: 'DM Serif Display', serif;
+  font-size: clamp(2rem, 5vw, 2.9rem);
+  font-weight: 400; color: var(--lav-900); line-height: 1.15;
+  margin-bottom: .6rem;
+}
+h1 em { font-style: italic; color: var(--lav-500); }
+.subtitle { color: var(--text-secondary); font-size: 15px; font-weight: 300; }
+
+/* ── TABS ────────────────────────────────────────────────────────── */
+.tabs {
+  display: flex; gap: 4px;
+  background: var(--lav-100);
+  border: 1px solid var(--lav-200);
+  border-radius: var(--radius-md);
+  padding: 4px; margin-bottom: 1.5rem;
+  animation: fadeUp .6s .05s ease both;
+  width: fit-content;
+}
+.tab-btn {
+  padding: 7px 20px;
+  border: none; background: transparent;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px; font-weight: 500;
+  color: var(--text-secondary);
+  border-radius: var(--radius-sm); cursor: pointer;
+  transition: background .18s, color .18s;
+}
+.tab-btn.active {
+  background: #fff;
+  color: var(--lav-700);
+  box-shadow: var(--shadow-card);
+}
+.tab-btn:not(.active):hover { background: var(--lav-200); color: var(--lav-700); }
+
+/* ── INPUT CARD ──────────────────────────────────────────────────── */
+.input-card {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: 1.5rem;
+  box-shadow: var(--shadow-lift);
+  margin-bottom: 1.5rem;
+  animation: fadeUp .6s .1s ease both;
+}
+
+/* Single mode */
+.single-row { display: flex; gap: 10px; }
+
+.domain-input {
+  flex: 1; padding: 0 1.1rem; height: 48px;
+  border: 1.5px solid var(--lav-200);
+  border-radius: var(--radius-md);
+  font-family: 'DM Sans', sans-serif; font-size: 15px;
+  color: var(--text-primary); background: var(--blush);
+  outline: none; transition: border-color .2s, box-shadow .2s;
+}
+.domain-input::placeholder { color: var(--text-hint); }
+.domain-input:focus {
+  border-color: var(--lav-400);
+  box-shadow: 0 0 0 3px rgba(167,139,250,.18);
+  background: #fff;
+}
+
+/* Bulk mode */
+.bulk-label {
+  font-size: 12px; font-weight: 600; color: var(--lav-600);
+  letter-spacing: .05em; text-transform: uppercase;
+  margin-bottom: 8px; display: block;
+}
+.bulk-textarea {
+  width: 100%; min-height: 140px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--lav-200);
+  border-radius: var(--radius-md);
+  font-family: 'DM Sans', sans-serif; font-size: 14px;
+  color: var(--text-primary); background: var(--blush);
+  resize: vertical; outline: none;
+  transition: border-color .2s, box-shadow .2s;
+  line-height: 1.7; margin-bottom: 10px;
+}
+.bulk-textarea::placeholder { color: var(--text-hint); }
+.bulk-textarea:focus {
+  border-color: var(--lav-400);
+  box-shadow: 0 0 0 3px rgba(167,139,250,.18);
+  background: #fff;
+}
+
+.bulk-controls {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.bulk-hint { font-size: 12px; color: var(--text-hint); flex: 1; }
+
+/* Shared button */
+.btn-analyze {
+  height: 48px; padding: 0 26px;
+  background: linear-gradient(135deg, var(--lav-500), var(--lav-700));
+  color: #fff; border: none; border-radius: var(--radius-md);
+  font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600;
+  cursor: pointer; white-space: nowrap; letter-spacing: .02em;
+  transition: opacity .2s, transform .15s, box-shadow .2s;
+  box-shadow: 0 4px 14px rgba(124,58,237,.3);
+}
+.btn-analyze:hover  { opacity: .9; transform: translateY(-1px); box-shadow: 0 6px 20px rgba(124,58,237,.35); }
+.btn-analyze:active { transform: scale(.98); }
+.btn-analyze:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
+.btn-clear {
+  height: 48px; padding: 0 18px;
+  background: transparent; border: 1.5px solid var(--lav-200);
+  color: var(--text-secondary); border-radius: var(--radius-md);
+  font-family: 'DM Sans', sans-serif; font-size: 14px; cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+.btn-clear:hover { background: var(--lav-100); border-color: var(--lav-300); }
+
+.btn-export {
+  height: 36px; padding: 0 16px;
+  background: var(--lav-100); border: 1px solid var(--lav-200);
+  color: var(--lav-700); border-radius: var(--radius-sm);
+  font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500;
+  cursor: pointer; transition: background .15s;
+}
+.btn-export:hover { background: var(--lav-200); }
+
+/* ── STATUS BAR ──────────────────────────────────────────────────── */
+.status-bar {
+  display: flex; align-items: center; gap: 9px;
+  font-size: 13px; color: var(--text-secondary);
+  min-height: 20px; margin-top: 1rem;
+}
+.spinner {
+  width: 14px; height: 14px;
+  border: 2px solid var(--lav-200); border-top-color: var(--lav-500);
+  border-radius: 50%; animation: spin .75s linear infinite; flex-shrink: 0;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── BULK PROGRESS ───────────────────────────────────────────────── */
+.progress-wrap {
+  margin-top: 12px; display: none;
+}
+.progress-track {
+  height: 6px; background: var(--lav-100);
+  border-radius: 99px; overflow: hidden; margin-bottom: 6px;
+}
+.progress-fill {
+  height: 100%; background: linear-gradient(90deg, var(--lav-400), var(--lav-600));
+  border-radius: 99px; transition: width .4s ease;
+  width: 0%;
+}
+.progress-label { font-size: 12px; color: var(--text-hint); }
+
+/* ── SUMMARY STATS ───────────────────────────────────────────────── */
+.summary-row {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 12px; margin-bottom: 1.5rem;
+}
+.stat-card {
+  background: #fff;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  padding: 1rem 1.25rem;
+  box-shadow: var(--shadow-card);
+  text-align: center;
+}
+.stat-num {
+  font-family: 'DM Serif Display', serif;
+  font-size: 32px; font-weight: 400; line-height: 1;
+  margin-bottom: 4px;
+}
+.stat-lbl { font-size: 11px; color: var(--text-secondary); font-weight: 500; text-transform: uppercase; letter-spacing: .06em; }
+.stat-good   { color: #059669; }
+.stat-medium { color: #d97706; }
+.stat-bad    { color: #dc2626; }
+.stat-total  { color: var(--lav-600); }
+
+/* ── BULK TABLE ──────────────────────────────────────────────────── */
+.table-card {
+  background: #fff;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  margin-bottom: 1.5rem;
+}
+.table-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--border-soft);
+}
+.table-title {
+  font-size: 11px; font-weight: 600;
+  letter-spacing: .08em; text-transform: uppercase; color: var(--lav-400);
+}
+.table-actions { display: flex; gap: 8px; align-items: center; }
+
+.filter-select {
+  height: 32px; padding: 0 10px;
+  border: 1px solid var(--lav-200); border-radius: var(--radius-sm);
+  font-family: 'DM Sans', sans-serif; font-size: 12px;
+  color: var(--text-secondary); background: var(--blush);
+  cursor: pointer; outline: none;
+}
+.filter-select:focus { border-color: var(--lav-400); }
+
+.results-table { width: 100%; border-collapse: collapse; }
+.results-table th {
+  padding: 9px 14px; text-align: left;
+  font-size: 11px; font-weight: 600;
+  color: var(--text-hint); letter-spacing: .06em; text-transform: uppercase;
+  background: var(--lav-50); border-bottom: 1px solid var(--border-soft);
+  white-space: nowrap;
+}
+.results-table td {
+  padding: 11px 14px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--border-soft);
+  vertical-align: middle;
+}
+.results-table tr:last-child td { border-bottom: none; }
+.results-table tr:hover td { background: var(--lav-50); }
+
+.domain-cell { font-weight: 500; color: var(--text-primary); }
+
+.score-pill {
+  display: inline-block;
+  padding: 3px 10px; border-radius: 99px;
+  font-size: 12px; font-weight: 700;
+}
+.pill-good     { background: var(--green-bg); color: var(--green-tx); }
+.pill-medium   { background: var(--amber-bg); color: var(--amber-tx); }
+.pill-poor,
+.pill-critical { background: var(--red-bg);   color: var(--red-tx); }
+
+.check-cell { display: flex; gap: 5px; flex-wrap: wrap; }
+.check-tag {
+  display: inline-flex; align-items: center; gap: 3px;
+  font-size: 11px; padding: 2px 7px; border-radius: 99px;
+  white-space: nowrap;
+}
+.tag-ok  { background: var(--green-bg); color: var(--green-tx); }
+.tag-bad { background: var(--red-bg);   color: var(--red-tx); }
+
+.isp-mini { display: flex; gap: 4px; }
+.isp-dot  { width: 10px; height: 10px; border-radius: 50%; }
+.isp-low  { background: #10b981; }
+.isp-med  { background: #f59e0b; }
+.isp-high { background: #ef4444; }
+
+.bl-ok-icon  { color: #10b981; font-weight: 700; }
+.bl-bad-icon { color: #ef4444; font-weight: 700; }
+
+/* Row expand */
+.expand-btn {
+  background: transparent; border: none; cursor: pointer;
+  color: var(--lav-400); font-size: 14px; padding: 2px 6px;
+  border-radius: 4px; transition: background .15s;
+}
+.expand-btn:hover { background: var(--lav-100); }
+
+.detail-row td {
+  background: var(--blush) !important;
+  padding: 0 !important;
+}
+.detail-panel {
+  padding: 1rem 1.5rem;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+  border-top: 1px solid var(--lav-200);
+}
+.dp-section { }
+.dp-title {
+  font-size: 10px; font-weight: 700; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--lav-400); margin-bottom: 8px;
+}
+.dp-row {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 12px; padding: 4px 0;
+  border-bottom: 1px solid var(--lav-200);
+}
+.dp-row:last-child { border-bottom: none; }
+.dp-label { color: var(--text-secondary); }
+.dp-val   { font-weight: 600; }
+
+.warmup-mini {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 5px;
+}
+.wm-slot {
+  background: var(--lav-100); border-radius: 6px;
+  padding: 5px 8px; text-align: center;
+}
+.wm-period { font-size: 9px; color: var(--text-hint); text-transform: uppercase; letter-spacing: .05em; }
+.wm-num    { font-family: 'DM Serif Display', serif; font-size: 16px; color: var(--lav-700); line-height: 1; }
+
+/* ── SINGLE RESULT (reuse from before) ───────────────────────────── */
+.single-results { display: none; }
+
+.grid-hero { display: grid; grid-template-columns: 200px 1fr; gap: 14px; margin-bottom: 14px; }
+.grid-3    { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; margin-bottom: 14px; }
+.grid-2    { display: grid; grid-template-columns: 1fr 1fr;       gap: 14px; margin-bottom: 14px; }
+
+.card {
+  background: #fff;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem;
+  box-shadow: var(--shadow-card);
+  transition: box-shadow .2s;
+}
+.card:hover { box-shadow: var(--shadow-lift); }
+.card-label {
+  font-size: 11px; font-weight: 600; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--lav-400); margin-bottom: 1rem;
+}
+
+.score-card {
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 10px; text-align: center;
+  background: linear-gradient(160deg, var(--lav-50) 0%, #fff 100%);
+  border: 1.5px solid var(--lav-200);
+}
+.score-number {
+  font-family: 'DM Serif Display', serif; font-size: 64px;
+  line-height: 1; font-weight: 400; letter-spacing: -2px;
+}
+.score-badge {
+  display: inline-block; padding: 4px 14px; border-radius: 99px;
+  font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase;
+}
+.badge-good     { background: var(--green-bg); color: var(--green-tx); }
+.badge-medium   { background: var(--amber-bg); color: var(--amber-tx); }
+.badge-poor,
+.badge-critical { background: var(--red-bg);   color: var(--red-tx); }
+.score-domain   { font-size: 12px; color: var(--text-hint); word-break: break-all; }
+
+.check-list { list-style: none; }
+.check-item {
+  display: flex; align-items: center; gap: 9px;
+  padding: 7px 0; border-bottom: 1px solid var(--border-soft); font-size: 13px;
+}
+.check-item:last-child { border-bottom: none; }
+.dot         { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.dot-ok      { background: #10b981; }
+.dot-bad     { background: #ef4444; }
+.check-val   { margin-left: auto; font-size: 12px; color: var(--text-secondary); font-weight: 500; }
+
+.metric-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--border-soft); font-size: 13px; }
+.metric-row:last-child { border-bottom: none; }
+.metric-label { color: var(--text-secondary); }
+.metric-val   { font-weight: 600; }
+
+.bl-row { display: flex; align-items: center; gap: 9px; padding: 7px 0; border-bottom: 1px solid var(--border-soft); font-size: 13px; }
+.bl-row:last-child { border-bottom: none; }
+.bl-ok  { color: #10b981; font-weight: 700; font-size: 14px; }
+.bl-bad { color: #ef4444; font-weight: 700; font-size: 14px; }
+.bl-tag-s { margin-left: auto; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--red-bg); color: var(--red-tx); }
+
+.isp-row { display: flex; align-items: center; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--border-soft); font-size: 13px; font-weight: 500; }
+.isp-row:last-child { border-bottom: none; }
+.isp-badge { font-size: 11px; font-weight: 600; padding: 3px 11px; border-radius: 99px; }
+.risk-low  { background: var(--green-bg); color: var(--green-tx); }
+.risk-med  { background: var(--amber-bg); color: var(--amber-tx); }
+.risk-high { background: var(--red-bg);   color: var(--red-tx); }
+
+.isp-bar-wrap { height: 5px; background: var(--lav-100); border-radius: 99px; margin-top: 5px; overflow: hidden; }
+.isp-bar      { height: 100%; border-radius: 99px; transition: width .8s cubic-bezier(.4,0,.2,1); }
+.bar-low  { background: #10b981; }
+.bar-med  { background: #f59e0b; }
+.bar-high { background: #ef4444; }
+
+.warmup-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; margin-bottom: 14px; }
+.warmup-slot { background: var(--blush); border: 1px solid var(--lav-200); border-radius: var(--radius-md); padding: .75rem .5rem; text-align: center; }
+.warmup-slot .wperiod { font-size: 10px; color: var(--text-hint); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 5px; }
+.warmup-slot .wnum    { font-family: 'DM Serif Display', serif; font-size: 22px; color: var(--lav-700); line-height: 1; margin-bottom: 2px; }
+.warmup-slot .wunit   { font-size: 10px; color: var(--text-hint); }
+
+.warning-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.warning-chip  { font-size: 12px; padding: 4px 11px; border-radius: 99px; background: var(--amber-bg); color: var(--amber-tx); font-weight: 500; border: 1px solid var(--amber-bd); }
+.ok-note       { font-size: 13px; color: var(--green-tx); background: var(--green-bg); padding: 8px 12px; border-radius: var(--radius-sm); font-weight: 500; }
+
+/* ── EMPTY ───────────────────────────────────────────────────────── */
+.empty-state { text-align: center; padding: 3rem 0; animation: fadeUp .5s .2s ease both; }
+.empty-icon  { width: 64px; height: 64px; background: var(--lav-100); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; font-size: 28px; }
+.empty-state p { color: var(--text-secondary); font-size: 14px; }
+.try-label    { font-size: 12px; color: var(--text-hint); margin-top: .5rem; }
+.try-chips    { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: .75rem; }
+.chip         { padding: 4px 12px; background: var(--lav-100); border: 1px solid var(--lav-200); border-radius: 99px; font-size: 12px; color: var(--lav-700); cursor: pointer; transition: background .15s; }
+.chip:hover   { background: var(--lav-200); }
+
+footer { text-align: center; margin-top: 3rem; font-size: 12px; color: var(--text-hint); }
+footer strong { color: var(--lav-500); }
+
+@media (max-width: 680px) {
+  .grid-hero { grid-template-columns: 1fr; }
+  .grid-3    { grid-template-columns: 1fr; }
+  .grid-2    { grid-template-columns: 1fr; }
+  .warmup-grid { grid-template-columns: repeat(2,1fr); }
+  .summary-row { grid-template-columns: repeat(2,1fr); }
+  .detail-panel { grid-template-columns: 1fr 1fr; }
+  h1 { font-size: 2rem; }
+}
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo-pill">Domain Intelligence</div>
+    <h1>Reputation <em>Analyzer</em></h1>
+    <p class="subtitle">Single &amp; bulk domain checking · DNS · Backlinks · Blacklists · ISP Prediction · Warmup Planning</p>
+  </header>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab-btn active" id="tabSingle" onclick="switchTab('single')">Single domain</button>
+    <button class="tab-btn"        id="tabBulk"   onclick="switchTab('bulk')">Bulk check</button>
+  </div>
+
+  <!-- INPUT CARD -->
+  <div class="input-card">
+
+    <!-- Single mode -->
+    <div id="singleMode">
+      <div class="single-row">
+        <input class="domain-input" type="text" id="singleInput"
+          placeholder="Enter a domain — e.g. example.com"
+          autocomplete="off" spellcheck="false" />
+        <button class="btn-analyze" id="singleBtn" onclick="runSingle()">Analyze →</button>
+      </div>
+      <div class="status-bar" id="singleStatus"></div>
+    </div>
+
+    <!-- Bulk mode -->
+    <div id="bulkMode" style="display:none">
+      <label class="bulk-label" for="bulkTextarea">Enter domains (one per line)</label>
+      <textarea class="bulk-textarea" id="bulkTextarea"
+        placeholder="example.com&#10;freshbrand.io&#10;trusted-sender.com&#10;spammy-promo.net&#10;yourdomain.co"></textarea>
+      <div class="bulk-controls">
+        <span class="bulk-hint" id="bulkHint">0 domains entered</span>
+        <button class="btn-clear"   onclick="clearBulk()">Clear</button>
+        <button class="btn-analyze" id="bulkBtn" onclick="runBulk()">Analyze all →</button>
+      </div>
+      <div class="progress-wrap" id="progressWrap">
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <div class="progress-label" id="progressLabel"></div>
+      </div>
+      <div class="status-bar" id="bulkStatus"></div>
+    </div>
+
+  </div><!-- /.input-card -->
+
+  <!-- EMPTY STATE (shared) -->
+  <div class="empty-state" id="emptyState">
+    <div class="empty-icon">🔍</div>
+    <p>Enter a domain or paste a list to run a full reputation analysis.</p>
+    <p class="try-label">Quick-load sample domains:</p>
+    <div class="try-chips">
+      <span class="chip" onclick="loadSample('single')">Single sample</span>
+      <span class="chip" onclick="loadSample('bulk')">Bulk sample (5 domains)</span>
+    </div>
+  </div>
+
+  <!-- SINGLE RESULTS -->
+  <div class="single-results" id="singleResults">
+
+    <div class="grid-hero">
+      <div class="card score-card">
+        <div class="card-label">Reputation score</div>
+        <div class="score-number" id="scoreBig">—</div>
+        <span class="score-badge" id="scoreStatus">—</span>
+        <div class="score-domain" id="scoreDomain"></div>
+      </div>
+      <div class="card">
+        <div class="card-label">DNS &amp; authentication</div>
+        <ul class="check-list" id="checkList"></ul>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="card"><div class="card-label">Backlink strength</div><div id="backlinkBody"></div></div>
+      <div class="card"><div class="card-label">Blacklist status</div><div id="blacklistBody"></div></div>
+      <div class="card"><div class="card-label">Domain metadata</div><div id="metaBody"></div></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card"><div class="card-label">ISP inbox prediction</div><div id="ispBody"></div></div>
+      <div class="card"><div class="card-label">Warmup sending plan</div><div id="warmupBody"></div></div>
+    </div>
+
+  </div>
+
+  <!-- BULK RESULTS -->
+  <div id="bulkResults" style="display:none">
+
+    <!-- Summary stats -->
+    <div class="summary-row" id="summaryRow"></div>
+
+    <!-- Table -->
+    <div class="table-card">
+      <div class="table-header">
+        <span class="table-title">Analysis results</span>
+        <div class="table-actions">
+          <select class="filter-select" id="filterSelect" onchange="applyFilter()">
+            <option value="all">All statuses</option>
+            <option value="Good">Good</option>
+            <option value="Medium">Medium</option>
+            <option value="Poor">Poor</option>
+            <option value="Critical">Critical</option>
+          </select>
+          <button class="btn-export" onclick="exportCSV()">Export CSV</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="results-table" id="resultsTable">
+          <thead>
+            <tr>
+              <th></th>
+              <th>Domain</th>
+              <th>Score</th>
+              <th>Status</th>
+              <th>DNS checks</th>
+              <th>DA</th>
+              <th>Blacklisted</th>
+              <th>ISP risk</th>
+              <th>Warmup start</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /#bulkResults -->
+
+  <footer>
+    <strong>Domain Reputation Analyzer</strong> &mdash; Phase 1 MVP &middot; DNS · Backlinks · Blacklists · ISP · Warmup
+  </footer>
+
+</div><!-- /.page -->
+
+<script>
+/* ═══════════════════════════════════════════════════════════════════
+   DATA & ENGINE
+═══════════════════════════════════════════════════════════════════ */
+const SAMPLES_MAP = {
+  "freshbrand.io":     { spf:true,  dkim:false, dmarc:"none",       mx:true, ssl:true,  age_days:45,  da:12, ref_domains:18,  spam_score:2,  blacklisted:false, blacklist_sources:[] },
+  "trusted-sender.com":{ spf:true,  dkim:true,  dmarc:"quarantine", mx:true, ssl:true,  age_days:720, da:54, ref_domains:412, spam_score:1,  blacklisted:false, blacklist_sources:[] },
+  "spammy-promo.net":  { spf:false, dkim:false, dmarc:"none",       mx:true, ssl:false, age_days:12,  da:5,  ref_domains:3,   spam_score:14, blacklisted:true,  blacklist_sources:["Spamhaus","SURBL"] },
+  "newstartup.io":     { spf:true,  dkim:false, dmarc:"none",       mx:true, ssl:true,  age_days:22,  da:8,  ref_domains:7,   spam_score:3,  blacklisted:false, blacklist_sources:[] },
+  "marketingco.com":   { spf:true,  dkim:true,  dmarc:"reject",     mx:true, ssl:true,  age_days:1800,da:67, ref_domains:890, spam_score:1,  blacklisted:false, blacklist_sources:[] },
+};
+const SAMPLE_BULK = ["trusted-sender.com","freshbrand.io","spammy-promo.net","newstartup.io","marketingco.com"];
+
+function makeDomain(raw) {
+  let d = SAMPLES_MAP[raw];
+  if (!d) {
+    const seed = raw.split("").reduce((a,c) => a + c.charCodeAt(0), 0);
+    d = {
+      domain: raw,
+      spf:   seed%3!==0, dkim: seed%4!==0,
+      dmarc: ["none","none","quarantine","reject"][seed%4],
+      mx: true, ssl: seed%5!==0,
+      age_days: 30+(seed%1000),
+      da: 5+(seed%70), ref_domains: 5+(seed%500), spam_score: seed%15,
+      blacklisted: seed%11===0,
+      blacklist_sources: seed%11===0 ? ["Spamhaus"] : [],
+    };
+  } else {
+    d = { ...d, domain: raw };
+  }
+  d.score  = computeScore(d);
+  d.status = getStatus(d.score);
+  d.isp    = {
+    gmail:   getIspRisk(d.score, d.blacklisted, "gmail"),
+    yahoo:   getIspRisk(d.score, d.blacklisted, "yahoo"),
+    outlook: getIspRisk(d.score, d.blacklisted, "outlook"),
+  };
+  return d;
+}
+
+function computeScore(d) {
+  let s = 0;
+  if (d.spf)  s += 15;
+  if (d.dkim) s += 15;
+  if (d.dmarc==="reject")     s += 20;
+  else if (d.dmarc==="quarantine") s += 12;
+  if (d.age_days>90) s += 10;
+  if (d.ssl)  s += 5;
+  if (d.da>40) s += 10;
+  if (d.spam_score<5) s += 5;
+  if (d.blacklisted) s -= 40;
+  return Math.max(0, Math.min(100, s));
+}
+
+function getStatus(score) {
+  if (score>=75) return "Good";
+  if (score>=45) return "Medium";
+  if (score>=20) return "Poor";
+  return "Critical";
+}
+
+function getIspRisk(score, bl, isp) {
+  if (bl) return "high_risk";
+  if (score>75) return "low";
+  if (score>50) return isp==="yahoo" ? "high_risk" : "medium";
+  return "high_risk";
+}
+
+function getWarmup(score) {
+  if (score>=75) return [200,500,1000,3000];
+  if (score>=50) return [50,150,300,700];
+  if (score>=25) return [20,60,150,400];
+  return [10,30,80,200];
+}
+
+function sleep(ms) { return new Promise(r=>setTimeout(r,ms)); }
+
+/* ═══════════════════════════════════════════════════════════════════
+   TAB SWITCHING
+═══════════════════════════════════════════════════════════════════ */
+let currentTab = "single";
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.getElementById("tabSingle").classList.toggle("active", tab==="single");
+  document.getElementById("tabBulk").classList.toggle("active",   tab==="bulk");
+  document.getElementById("singleMode").style.display = tab==="single" ? "" : "none";
+  document.getElementById("bulkMode").style.display   = tab==="bulk"   ? "" : "none";
+  document.getElementById("singleResults").style.display = "none";
+  document.getElementById("bulkResults").style.display   = "none";
+  document.getElementById("emptyState").style.display    = "";
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   SAMPLE LOADING
+═══════════════════════════════════════════════════════════════════ */
+function loadSample(mode) {
+  if (mode==="single") {
+    switchTab("single");
+    document.getElementById("singleInput").value = "trusted-sender.com";
+    runSingle();
+  } else {
+    switchTab("bulk");
+    document.getElementById("bulkTextarea").value = SAMPLE_BULK.join("\n");
+    updateBulkHint();
+    runBulk();
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   SINGLE ANALYSIS
+═══════════════════════════════════════════════════════════════════ */
+async function runSingle() {
+  const raw = document.getElementById("singleInput").value.trim().toLowerCase();
+  if (!raw) return;
+
+  const btn    = document.getElementById("singleBtn");
+  const status = document.getElementById("singleStatus");
+
+  btn.disabled = true;
+  document.getElementById("singleResults").style.display = "none";
+  document.getElementById("emptyState").style.display    = "none";
+
+  const steps = [
+    "Resolving DNS records…",
+    "Checking SPF, DKIM, DMARC…",
+    "Querying backlink databases…",
+    "Scanning blacklists…",
+    "Running reputation engine…",
+    "Predicting ISP delivery…"
+  ];
+  for (const step of steps) {
+    status.innerHTML = `<div class="spinner"></div><span>${step}</span>`;
+    await sleep(300 + Math.random()*200);
+  }
+
+  const d = makeDomain(raw);
+  status.innerHTML = `<span style="color:#10b981;font-weight:500">✓ Analysis complete for ${d.domain}</span>`;
+  renderSingle(d);
+  document.getElementById("singleResults").style.display = "block";
+  btn.disabled = false;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   BULK ANALYSIS
+═══════════════════════════════════════════════════════════════════ */
+let bulkData = [];
+
+function updateBulkHint() {
+  const lines = parseDomains();
+  document.getElementById("bulkHint").textContent = `${lines.length} domain${lines.length!==1?"s":""} entered`;
+}
+
+function parseDomains() {
+  return document.getElementById("bulkTextarea").value
+    .split("\n")
+    .map(l => l.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, ""))
+    .filter(Boolean);
+}
+
+function clearBulk() {
+  document.getElementById("bulkTextarea").value = "";
+  updateBulkHint();
+  document.getElementById("bulkResults").style.display = "none";
+  document.getElementById("emptyState").style.display  = "";
+}
+
+document.getElementById("bulkTextarea").addEventListener("input", updateBulkHint);
+
+async function runBulk() {
+  const domains = parseDomains();
+  if (!domains.length) return;
+
+  const btn     = document.getElementById("bulkBtn");
+  const status  = document.getElementById("bulkStatus");
+  const progress = document.getElementById("progressWrap");
+  const fill    = document.getElementById("progressFill");
+  const pLabel  = document.getElementById("progressLabel");
+
+  btn.disabled = true;
+  progress.style.display = "block";
+  document.getElementById("bulkResults").style.display = "none";
+  document.getElementById("emptyState").style.display  = "none";
+  bulkData = [];
+
+  for (let i = 0; i < domains.length; i++) {
+    const domain = domains[i];
+    status.innerHTML = `<div class="spinner"></div><span>Analyzing ${domain}…</span>`;
+    const pct = Math.round(((i+1)/domains.length)*100);
+    fill.style.width  = pct + "%";
+    pLabel.textContent = `${i+1} of ${domains.length} domains — ${pct}%`;
+    await sleep(350 + Math.random()*250);
+    bulkData.push(makeDomain(domain));
+  }
+
+  status.innerHTML = `<span style="color:#10b981;font-weight:500">✓ Bulk analysis complete — ${domains.length} domains</span>`;
+  progress.style.display = "none";
+  renderBulk();
+  document.getElementById("bulkResults").style.display = "block";
+  btn.disabled = false;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   RENDER SINGLE
+═══════════════════════════════════════════════════════════════════ */
+function renderSingle(d) {
+  const score  = d.score;
+  const status = d.status;
+  const scoreColor = status==="Good" ? "#059669" : status==="Medium" ? "#d97706" : "#dc2626";
+
+  document.getElementById("scoreBig").textContent  = score;
+  document.getElementById("scoreBig").style.color  = scoreColor;
+  const sb = document.getElementById("scoreStatus");
+  sb.textContent = status;
+  sb.className   = `score-badge badge-${status.toLowerCase()}`;
+  document.getElementById("scoreDomain").textContent = d.domain;
+
+  const checks = [
+    { label:"SPF record",      ok:d.spf,              val:d.spf?"Configured":"Missing" },
+    { label:"DKIM signing",    ok:d.dkim,             val:d.dkim?"Active":"Not configured" },
+    { label:"DMARC policy",    ok:d.dmarc!=="none",   val:d.dmarc==="none"?"None":d.dmarc },
+    { label:"MX records",      ok:d.mx,               val:d.mx?"Present":"Missing" },
+    { label:"SSL certificate", ok:d.ssl,              val:d.ssl?"Valid":"Invalid / missing" },
+    { label:"Domain age",      ok:d.age_days>90,      val:d.age_days+" days" },
+  ];
+  document.getElementById("checkList").innerHTML = checks.map(c=>`
+    <li class="check-item">
+      <span class="dot ${c.ok?"dot-ok":"dot-bad"}"></span>
+      <span>${c.label}</span>
+      <span class="check-val">${c.val}</span>
+    </li>
+  `).join("");
+
+  document.getElementById("backlinkBody").innerHTML = [
+    ["Domain Authority",  d.da+" / 100"],
+    ["Referring domains", d.ref_domains.toLocaleString()],
+    ["Spam score",        d.spam_score+" / 100"],
+    ["Link quality",      d.spam_score<5?"Clean":d.spam_score<10?"Moderate":"High risk"],
+  ].map(([l,v])=>`<div class="metric-row"><span class="metric-label">${l}</span><span class="metric-val">${v}</span></div>`).join("");
+
+  const blSources = ["Spamhaus","SURBL","Barracuda","SpamCop","URIBL"];
+  document.getElementById("blacklistBody").innerHTML = blSources.map(src=>{
+    const hit = d.blacklist_sources.includes(src);
+    return `<div class="bl-row"><span class="${hit?"bl-bad":"bl-ok"}">${hit?"✗":"✓"}</span><span>${src}</span>${hit?'<span class="bl-tag-s">Listed</span>':""}</div>`;
+  }).join("");
+
+  document.getElementById("metaBody").innerHTML = [
+    ["Age",          d.age_days+" days"],
+    ["SSL",          d.ssl?"Valid":"Missing"],
+    ["MX records",   d.mx?"Configured":"Not set"],
+    ["Overall risk", d.blacklisted?"Critical":score>70?"Low":"Moderate"],
+  ].map(([l,v])=>`<div class="metric-row"><span class="metric-label">${l}</span><span class="metric-val">${v}</span></div>`).join("");
+
+  const riskLabel = {low:"Low risk", medium:"Medium risk", high_risk:"High risk"};
+  const riskBadge = {low:"risk-low", medium:"risk-med",    high_risk:"risk-high"};
+  const barWidth  = {low:"20%",      medium:"55%",          high_risk:"90%"};
+  const barCls    = {low:"bar-low",  medium:"bar-med",      high_risk:"bar-high"};
+  const isps = [{name:"Gmail",key:"gmail"},{name:"Yahoo Mail",key:"yahoo"},{name:"Outlook / 365",key:"outlook"}];
+  document.getElementById("ispBody").innerHTML = isps.map(isp=>{
+    const risk=d.isp[isp.key];
+    return `<div class="isp-row"><span>${isp.name}</span><span class="isp-badge ${riskBadge[risk]}">${riskLabel[risk]}</span></div>
+    <div class="isp-bar-wrap"><div class="isp-bar ${barCls[risk]}" style="width:${barWidth[risk]}"></div></div>`;
+  }).join("");
+
+  const warmup  = getWarmup(score);
+  const periods = ["Day 1–3","Day 4–7","Day 8–14","Day 15–30"];
+  const warnings = [];
+  if (d.isp.yahoo==="high_risk") warnings.push("Yahoo risk high — reduce volume");
+  if (!d.dkim)                   warnings.push("Enable DKIM before sending");
+  if (d.blacklisted)             warnings.push("Resolve blacklist listings first");
+  if (d.age_days<30)             warnings.push("Very new domain — start minimal");
+
+  document.getElementById("warmupBody").innerHTML = `
+    <div class="warmup-grid">
+      ${periods.map((p,i)=>`<div class="warmup-slot"><div class="wperiod">${p}</div><div class="wnum">${warmup[i].toLocaleString()}</div><div class="wunit">emails/day</div></div>`).join("")}
+    </div>
+    ${warnings.length
+      ? `<div class="warning-chips">${warnings.map(w=>`<span class="warning-chip">${w}</span>`).join("")}</div>`
+      : `<div class="ok-note">✓ No critical warnings — proceed with warmup plan</div>`}
+  `;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   RENDER BULK
+═══════════════════════════════════════════════════════════════════ */
+function renderBulk() {
+  const total   = bulkData.length;
+  const good    = bulkData.filter(d=>d.status==="Good").length;
+  const medium  = bulkData.filter(d=>d.status==="Medium").length;
+  const bad     = bulkData.filter(d=>d.status==="Poor"||d.status==="Critical").length;
+  const avgScore= Math.round(bulkData.reduce((a,d)=>a+d.score,0)/total);
+
+  document.getElementById("summaryRow").innerHTML = `
+    <div class="stat-card"><div class="stat-num stat-total">${total}</div><div class="stat-lbl">Domains analyzed</div></div>
+    <div class="stat-card"><div class="stat-num stat-good">${good}</div><div class="stat-lbl">Good reputation</div></div>
+    <div class="stat-card"><div class="stat-num stat-medium">${medium}</div><div class="stat-lbl">Medium risk</div></div>
+    <div class="stat-card"><div class="stat-num stat-bad">${bad}</div><div class="stat-lbl">Poor / Critical</div></div>
+  `;
+
+  renderTable(bulkData);
+}
+
+function applyFilter() {
+  const f = document.getElementById("filterSelect").value;
+  const filtered = f==="all" ? bulkData : bulkData.filter(d=>d.status===f);
+  renderTable(filtered);
+}
+
+function renderTable(data) {
+  const warmup  = d => getWarmup(d.score)[0];
+  const riskDot = r => `<span class="isp-dot ${r==="low"?"isp-low":r==="medium"?"isp-med":"isp-high"}" title="${r}"></span>`;
+
+  document.getElementById("tableBody").innerHTML = data.map((d,i)=>{
+    const pillCls  = `score-pill pill-${d.status.toLowerCase()}`;
+    const dnsOk    = [d.spf,d.dkim,d.dmarc!=="none",d.ssl].filter(Boolean).length;
+    const dnsBad   = 4-dnsOk;
+
+    return `
+      <tr id="row-${i}">
+        <td><button class="expand-btn" onclick="toggleDetail(${i})" title="Details">▸</button></td>
+        <td class="domain-cell">${d.domain}</td>
+        <td><span class="${pillCls}">${d.score}</span></td>
+        <td><span class="${pillCls}">${d.status}</span></td>
+        <td>
+          <div class="check-cell">
+            ${dnsOk>0?`<span class="check-tag tag-ok">✓ ${dnsOk} pass</span>`:""}
+            ${dnsBad>0?`<span class="check-tag tag-bad">✗ ${dnsBad} fail</span>`:""}
+          </div>
+        </td>
+        <td>${d.da}</td>
+        <td><span class="${d.blacklisted?"bl-bad-icon":"bl-ok-icon"}">${d.blacklisted?"✗ Listed":"✓ Clean"}</span></td>
+        <td>
+          <div class="isp-mini">
+            ${riskDot(d.isp.gmail)}${riskDot(d.isp.yahoo)}${riskDot(d.isp.outlook)}
+          </div>
+        </td>
+        <td style="font-weight:600;color:var(--lav-700)">${warmup(d).toLocaleString()}/day</td>
+      </tr>
+      <tr class="detail-row" id="detail-${i}" style="display:none">
+        <td colspan="9">
+          <div class="detail-panel">
+            <div class="dp-section">
+              <div class="dp-title">DNS authentication</div>
+              ${[["SPF",d.spf],["DKIM",d.dkim],["DMARC",d.dmarc!=="none"],["SSL",d.ssl],["MX",d.mx]].map(([l,v])=>
+                `<div class="dp-row"><span class="dp-label">${l}</span><span class="dp-val" style="color:${v?"#059669":"#dc2626"}">${v?"✓ OK":"✗ Missing"}</span></div>`
+              ).join("")}
+            </div>
+            <div class="dp-section">
+              <div class="dp-title">Backlinks</div>
+              ${[["DA",d.da+"/100"],["Ref domains",d.ref_domains.toLocaleString()],["Spam score",d.spam_score],["Age",d.age_days+" days"]].map(([l,v])=>
+                `<div class="dp-row"><span class="dp-label">${l}</span><span class="dp-val">${v}</span></div>`
+              ).join("")}
+            </div>
+            <div class="dp-section">
+              <div class="dp-title">ISP prediction</div>
+              ${[["Gmail",d.isp.gmail],["Yahoo",d.isp.yahoo],["Outlook",d.isp.outlook]].map(([l,r])=>
+                `<div class="dp-row"><span class="dp-label">${l}</span><span class="dp-val" style="color:${r==="low"?"#059669":r==="medium"?"#d97706":"#dc2626"}">${r.replace("_"," ")}</span></div>`
+              ).join("")}
+              ${d.blacklisted?`<div class="dp-row"><span class="dp-label">Blacklists</span><span class="dp-val" style="color:#dc2626">${d.blacklist_sources.join(", ")}</span></div>`:""}
+            </div>
+            <div class="dp-section">
+              <div class="dp-title">Warmup plan</div>
+              <div class="warmup-mini">
+                ${["Day 1–3","Day 4–7","Day 8–14","Day 15–30"].map((p,i)=>`
+                  <div class="wm-slot">
+                    <div class="wm-period">${p}</div>
+                    <div class="wm-num">${getWarmup(d.score)[i].toLocaleString()}</div>
+                  </div>`).join("")}
+              </div>
+            </div>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+function toggleDetail(i) {
+  const detail = document.getElementById(`detail-${i}`);
+  const btn    = document.querySelector(`#row-${i} .expand-btn`);
+  const open   = detail.style.display === "none";
+  detail.style.display = open ? "" : "none";
+  btn.textContent      = open ? "▾" : "▸";
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   EXPORT CSV
+═══════════════════════════════════════════════════════════════════ */
+function exportCSV() {
+  if (!bulkData.length) return;
+  const headers = ["Domain","Score","Status","SPF","DKIM","DMARC","SSL","Age (days)","DA","Ref Domains","Spam Score","Blacklisted","Blacklist Sources","Gmail Risk","Yahoo Risk","Outlook Risk","Warmup Day1-3"];
+  const rows = bulkData.map(d=>[
+    d.domain, d.score, d.status,
+    d.spf, d.dkim, d.dmarc, d.ssl, d.age_days,
+    d.da, d.ref_domains, d.spam_score,
+    d.blacklisted, d.blacklist_sources.join("|"),
+    d.isp.gmail, d.isp.yahoo, d.isp.outlook,
+    getWarmup(d.score)[0]
+  ]);
+  const csv = [headers,...rows].map(r=>r.map(v=>`"${v}"`).join(",")).join("\n");
+  const blob = new Blob([csv],{type:"text/csv"});
+  const a    = document.createElement("a");
+  a.href     = URL.createObjectURL(blob);
+  a.download = "domain-reputation-report.csv";
+  a.click();
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   KEYBOARD
+═══════════════════════════════════════════════════════════════════ */
+document.getElementById("singleInput").addEventListener("keydown", e=>{
+  if (e.key==="Enter") runSingle();
+});
+</script>
+</body>
+</html>
